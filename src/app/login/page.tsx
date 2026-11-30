@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import CampoSenha from "@/components/ui/CampoSenha";
 import Modal from "@/components/ui/Modal";
 import SubmitButton from "@/components/ui/SubmitButton";
+import { enderecoDoSite } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 
 async function entrar(formData: FormData) {
@@ -19,7 +20,7 @@ async function recuperar(formData: FormData) {
   "use server";
   const email = String(formData.get("email") ?? "");
   const supabase = await createClient();
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const site = await enderecoDoSite();
   if (email) await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${site}/auth/callback?next=/redefinir-senha` });
   redirect("/login?enviado=1");
 }
