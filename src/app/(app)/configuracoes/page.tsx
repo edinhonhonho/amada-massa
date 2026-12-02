@@ -22,10 +22,11 @@ async function sair() {
 async function salvar(f: FormData) {
   "use server";
   const { supabase } = await exigirAdmin();
-  for (const [chave, v] of f.entries()) {
+  const novas = [...f.entries()].flatMap(([chave, v]) => {
     const n = Number(v);
-    if (typeof v === "string" && Number.isInteger(n) && n >= 0 && n <= 365) await supabase.from("configuracoes").update({ valor: n }).eq("chave", chave);
-  }
+    return typeof v === "string" && v.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 365 ? [{ chave, n }] : [];
+  });
+  await Promise.all(novas.map(({ chave, n }) => supabase.from("configuracoes").update({ valor: n }).eq("chave", chave)));
   await supabase.rpc("reavaliar_entregas");
   renovarConfiguracoes();
   revalidatePath("/configuracoes");

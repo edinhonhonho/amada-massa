@@ -44,7 +44,8 @@ export default async function Pagamentos({ searchParams }: { searchParams: Promi
   const [{ data: cobrancasInicial }, { data: rotas }, { data: atrib }, faixas, gerou, { data: serie }, opcoesAviso, modelosAviso] = await Promise.all([
     buscaCobrancas(),
     supabase.from("rotas").select("id, nome").order("nome"),
-    supabase.from("atribuicoes_rota").select("cliente_id, rota_id").is("fim", null),
+    // só busca quem está na rota quando há filtro de rota
+    b.rota ? supabase.from("atribuicoes_rota").select("cliente_id").eq("rota_id", b.rota).is("fim", null) : Promise.resolve({ data: null }),
     faixasEmCache(),
     gera ? supabase.rpc("gerar_cobrancas", { p_competencia: mes }) : Promise.resolve({ data: 0 }),
     supabase.rpc("resumo_cobrancas", { p_ini: somarMeses(mes, -5), p_fim: mes }),
@@ -52,7 +53,7 @@ export default async function Pagamentos({ searchParams }: { searchParams: Promi
     carregarModelosAviso(supabase),
   ]);
   const cobrancas = Number(gerou.data) > 0 ? (await buscaCobrancas()).data : cobrancasInicial;
-  const rotaDe = new Map((atrib ?? []).map((a) => [a.cliente_id, a.rota_id]));
+  const naRota = new Set((atrib ?? []).map((a) => a.cliente_id as string));
 
   const linhas = (cobrancas ?? [])
     .map((c) => {
@@ -64,7 +65,7 @@ export default async function Pagamentos({ searchParams }: { searchParams: Promi
       return { c, a, cli, plano, pagos, pago, restante: Math.max(c.valor_centavos - pago, 0), sit: situacaoCobranca(c, hoje, faixas) };
     })
     .filter((l) => !b.modalidade || l.plano?.modalidade === b.modalidade)
-    .filter((l) => !b.rota || rotaDe.get(l.a?.cliente_id ?? "") === b.rota)
+    .filter((l) => !b.rota || naRota.has(l.a?.cliente_id ?? ""))
     ;
 
   const ativas = linhas.filter((l) => l.c.status !== "isenta" && l.c.status !== "cancelada");

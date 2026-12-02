@@ -20,6 +20,7 @@ export async function organizarRotasDaSemana(supabase: SupabaseClient, semanaId:
     const porRota = new Map<string, NonNullable<typeof entregas>>();
     for (const e of entregas ?? []) (porRota.get(e.rota_id) ?? porRota.set(e.rota_id, []).get(e.rota_id)!).push(e);
 
+    const paraOrdenar: { id: string; ordem: number }[] = [];
     await Promise.all([...porRota.entries()].map(async ([rotaId, lista]) => {
       const rota = (rotas ?? []).find((r) => r.id === rotaId);
       if (!rota) return;
@@ -37,13 +38,15 @@ export async function organizarRotasDaSemana(supabase: SupabaseClient, semanaId:
 
       const atual = new Map(lista.map((e) => [e.id, e.ordem]));
       const mudou = idsEmOrdem.filter((id, i) => atual.get(id) !== i + 1);
-      await Promise.all(mudou.map((id) => supabase.from("entregas").update({ ordem: idsEmOrdem.indexOf(id) + 1 }).eq("id", id)));
+      for (const id of mudou) paraOrdenar.push({ id, ordem: idsEmOrdem.indexOf(id) + 1 });
 
       if ((mudou.length || !rota.trajeto) && inicio && ordenados.length) {
         const t = await tracarTrajeto([inicio, ...ordenados.map((p) => p.ponto)]);
         if (!t.aproximado) await supabase.from("rotas").update({ trajeto: t.pontos, distancia_m: t.distancia_m, duracao_s: t.duracao_s }).eq("id", rotaId);
       }
     }));
+    // uma única gravação para todas as paradas que mudaram de lugar
+    if (paraOrdenar.length) await supabase.rpc("ordenar_entregas", { p_ids: paraOrdenar.map((p) => p.id), p_ordens: paraOrdenar.map((p) => p.ordem) });
   } catch (e) {
     console.error("organizarRotasDaSemana", e);
   }

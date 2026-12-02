@@ -224,17 +224,12 @@ export async function salvarQuantidades(f: FormData) {
   for (const a of atuais ?? []) (antes.get(a.entrega_id) ?? antes.set(a.entrega_id, new Map()).get(a.entrega_id)!).set(a.pao_id, a.quantidade);
 
   const mudou = [...novas.entries()].filter(([entrega, paes]) => [...paes.entries()].some(([pao, q]) => (antes.get(entrega)?.get(pao) ?? 0) !== q));
-  const resultados = await Promise.all(mudou.map(async ([entrega, paes]) => {
-    const linhas = [...paes.entries()].filter(([, q]) => q > 0).map(([pao_id, quantidade]) => ({ entrega_id: entrega, pao_id, quantidade }));
-    const r1 = await supabase.from("entrega_paes").delete().eq("entrega_id", entrega);
-    if (r1.error) return r1.error;
-    if (linhas.length) { const r2 = await supabase.from("entrega_paes").insert(linhas); if (r2.error) return r2.error; }
-    const total = linhas.reduce((s, l) => s + l.quantidade, 0);
-    const r3 = await supabase.from("entregas").update({ paes_manual: true, qtd_prevista: total }).eq("id", entrega);
-    return r3.error;
-  }));
-  const erro = resultados.find(Boolean);
-  if (erro) return falhou(semana, `Não foi possível salvar as quantidades: ${erro.message}`);
+  if (!mudou.length) return;
+  // uma única transação: troca as quantidades e o total de cada cliente alterado, ou não grava nada
+  const { error } = await supabase.rpc("salvar_quantidades", {
+    p_itens: mudou.map(([entrega, paes]) => ({ entrega, paes: [...paes.entries()].map(([pao, q]) => ({ pao, q })) })),
+  });
+  if (error) return falhou(semana, `Não foi possível salvar as quantidades: ${error.message}`);
   refresh(semana);
 }
 

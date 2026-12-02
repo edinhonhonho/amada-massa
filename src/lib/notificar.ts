@@ -93,16 +93,27 @@ export async function notificar(avisos: Aviso[]): Promise<ResultadoNotificar> {
     if (!avisos.length) return vazio;
     const admin = createAdminClient();
 
-    const novos: Aviso[] = [];
-    for (let i = 0; i < avisos.length; i += 10) {
-      await Promise.all(
-        avisos.slice(i, i + 10).map(async (a) => {
-          const { error } = await admin.from("notificacoes").insert({
+    // uma única gravação; o banco ignora o que já foi avisado (mesmo cliente, tipo e ref) e devolve só o que é novo
+    const { data: gravados, error } = await admin.rpc("inserir_notificacoes", {
+      p_avisos: avisos.map((a) => ({ cliente_id: a.cliente_id, tipo: a.tipo, titulo: a.titulo, corpo: a.corpo, url: a.url ?? "/membro", ref: a.ref ?? null, aviso_id: a.aviso_id ?? null })),
+    });
+    let novos: Aviso[];
+    if (!error) {
+      const chave = (c: string, t: string, r: string | null | undefined) => `${c}|${t}|${r ?? ""}`;
+      const entraram = new Set(((gravados ?? []) as { cliente_id: string; tipo: string; ref: string | null }[]).map((g) => chave(g.cliente_id, g.tipo, g.ref)));
+      novos = avisos.filter((a) => a.ref == null || entraram.has(chave(a.cliente_id, a.tipo, a.ref)));
+    } else {
+      // se o lote inteiro falhar (ex.: um cliente apagado no meio), grava um a um para não perder os demais
+      console.error("inserir_notificacoes", error.message);
+      novos = [];
+      for (let i = 0; i < avisos.length; i += 10) {
+        await Promise.all(avisos.slice(i, i + 10).map(async (a) => {
+          const { error: e } = await admin.from("notificacoes").insert({
             cliente_id: a.cliente_id, tipo: a.tipo, titulo: a.titulo, corpo: a.corpo, url: a.url ?? "/membro", ref: a.ref ?? null, aviso_id: a.aviso_id ?? null,
           });
-          if (!error) novos.push(a);
-        }),
-      );
+          if (!e) novos.push(a);
+        }));
+      }
     }
     if (!novos.length) return vazio;
 

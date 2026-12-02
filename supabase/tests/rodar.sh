@@ -29,4 +29,8 @@ $P -f migrations/0009_rotas_por_bairro.sql
 $P -f migrations/0010_paes_sem_distincao.sql
 $P -f tests/09_rotas_bairro_tradicional.sql | tee /tmp/saida09.txt | grep -q ok9
 ! grep -E "\| f$" /tmp/saida09.txt || { echo "teste 09 com verificação falsa"; cat /tmp/saida09.txt; exit 1; }
-echo "OK: migrações 0001-0010 e testes 01-09 passaram."
+$P -f migrations/0011_liberar_suspenso_por_atraso.sql
+$P -f migrations/0012_consultas_eficientes.sql
+$P -f tests/10_consultas_eficientes.sql | tee /tmp/saida10.txt | grep -q ok10
+! grep -E "\| f$" /tmp/saida10.txt || { echo "teste 10 com verificação falsa"; cat /tmp/saida10.txt; exit 1; }
+echo "OK: migrações 0001-0012 e testes 01-10 passaram."

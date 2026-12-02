@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exigirAdmin, exigirEquipe } from "@/lib/auth";
 import { hojeISO, paraCentavos, soDigitos } from "@/lib/format";
+import { reavaliarEntregas } from "@/lib/reavaliar";
 
 const vazio = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 
@@ -190,7 +191,7 @@ async function liberarCobrancas(supabase: SupabaseClient, assinaturaIds: string[
       .eq("status", "pendente")
       .gte("vencimento", aPartirDe);
   }
-  await supabase.rpc("reavaliar_entregas");
+  await reavaliarEntregas(supabase, assinaturaIds);
 }
 
 /** Pausar, reativar ou cancelar. Cancelar nunca apaga: só muda status (spec 4). */
@@ -257,7 +258,7 @@ export async function trocarPlano(f: FormData) {
   await supabase.from("cobrancas").update({ status: "cancelada", justificativa: "Troca de plano" })
     .eq("assinatura_id", atualId).eq("status", "pendente").gte("competencia", inicio.slice(0, 7) + "-01");
   await supabase.rpc("gerar_cobrancas", { p_competencia: hojeISO() });
-  await supabase.rpc("reavaliar_entregas");
+  await reavaliarEntregas(supabase, [atualId]);
   revalidatePath(`/clientes/${clienteId}`);
 }
 
