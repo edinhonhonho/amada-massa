@@ -94,6 +94,24 @@ export async function alternarPuloLinha(semana: string, assinatura: string, _f?:
   refresh(semana);
 }
 
+/** Envia a semana para um cliente suspenso por atraso (ou volta a suspendê-lo, ao clicar de novo). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function alternarLiberacaoAtraso(semana: string, assinatura: string, liberar: boolean, _f?: FormData) {
+  const { supabase } = await exigirEquipe();
+  const alvo = () => supabase.from("entregas");
+  if (liberar) {
+    ok(semana, await alvo().update({ liberada_atraso: true, status: "programada", observacao: "Liberado pela equipe apesar do atraso" })
+      .eq("semana_id", semana).eq("assinatura_id", assinatura).eq("status", "suspensa_atraso"));
+  } else {
+    // o cliente estava suspenso por atraso antes da liberação; entregas já realizadas não mudam
+    ok(semana, await alvo().update({ liberada_atraso: false, status: "suspensa_atraso", observacao: null })
+      .eq("semana_id", semana).eq("assinatura_id", assinatura).in("status", ["programada", "reagendada"]));
+    // se ele já pagou, a reavaliação (só em lista aberta) devolve a entrega
+    ok(semana, await supabase.rpc("reavaliar_entregas"));
+  }
+  refresh(semana);
+}
+
 export async function excluirSemana(f: FormData) {
   const { supabase } = await exigirEquipe();
   const id = String(f.get("id"));

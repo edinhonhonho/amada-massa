@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, Bell, Check, CircleCheck, FileDown, Lock, LockOpen, MapPin, Moon, MoreHorizontal, PackageCheck, Plus, RotateCcw, SkipForward, Store, Trash2, Truck, Undo2, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Bell, Check, CircleCheck, FileDown, Lock, LockOpen, MapPin, Moon, MoreHorizontal, PackageCheck, Plus, RotateCcw, Send, SkipForward, Store, Trash2, Truck, Undo2, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BuscaTabela from "@/components/BuscaTabela";
@@ -20,14 +20,15 @@ import { carregarSemanaCompleta, estaAtiva, type Grupo, type PaoSemana } from "@
 import { ETAPAS, estadoEtapas, etapaAtual, type EstadoEtapa } from "@/lib/etapas";
 import { STATUS_SEMANA } from "@/lib/semana";
 import {
-  alternarListaFechada, alternarPuloLinha, alternarSemProducao, avisarSaborMembros, excluirSemana,
+  alternarLiberacaoAtraso, alternarListaFechada, alternarPuloLinha, alternarSemProducao, avisarSaborMembros, excluirSemana,
   marcarRetirada, moverClientes, restaurarDivisao, salvarQuantidades, salvarSemana,
 } from "../../planejamento/actions";
 
 const slug = (chave: string) => chave.replace(/[^a-z0-9]+/gi, "-");
 const pdfHref = (semana: string, chave: string) => `/semana/${semana}/pdf/${slug(chave).replace(/^rota-sem$/, "rota-sem")}`;
 
-function BadgeSituacao({ status }: { status: string }) {
+function BadgeSituacao({ status, liberada }: { status: string; liberada?: boolean }) {
+  if (liberada && (status === "programada" || status === "reagendada")) return <Badge tom="ambar">Liberado apesar do atraso</Badge>;
   if (status === "pulada") return <Badge tom="cinza">Pulou a semana</Badge>;
   if (status === "suspensa_atraso") return <Badge tom="laranja">Suspenso por atraso</Badge>;
   if (status === "entregue" || status === "retirada") return <Badge tom="verde" ponto>{status === "entregue" ? "Entregue" : "Retirou"}</Badge>;
@@ -175,7 +176,7 @@ function ListaClientes({ grupos, semanaId }: { grupos: Grupo[]; semanaId: string
         <span className="ml-auto"><BuscaTabela alvo="#lista-semana" placeholder="Buscar cliente ou destino" /></span>
         <Link href="/clientes/novo" className="btn-sec btn-pequeno"><Plus size={14} />Novo cliente</Link>
       </header>
-      <p className="border-b border-stone-100 bg-stone-50/60 px-5 py-2.5 text-xs text-stone-500">Quem tem assinatura ativa entra sozinho. Quem estiver em atraso fica suspenso até pagar. Use “Pular” para quem não recebe só nesta semana.</p>
+      <p className="border-b border-stone-100 bg-stone-50/60 px-5 py-2.5 text-xs text-stone-500">Quem tem assinatura ativa entra sozinho. Quem estiver em atraso fica suspenso até pagar, mas você pode enviar mesmo assim. Use “Pular” para quem não recebe só nesta semana.</p>
       <table className="tabela">
         <thead><tr><th>Cliente</th><th>Plano</th><th>Destino</th><th className="text-center">Pães</th><th>Situação</th><th /></tr></thead>
         <tbody>
@@ -185,9 +186,11 @@ function ListaClientes({ grupos, semanaId }: { grupos: Grupo[]; semanaId: string
               <td className="text-sm text-stone-600">{l.paesPlano} {l.paesPlano > 1 ? "pães" : "pão"}/sem</td>
               <td className="text-sm text-stone-600">{g.chave === "rota:sem" ? <span className="text-amber-800">Sem rota</span> : g.nome}<span className="ml-1.5 text-xs text-stone-400">{g.tipo === "entrega" ? "entrega" : g.tipo === "padaria" ? "padaria" : "ponto"}</span></td>
               <td className="text-center font-semibold">{l.qtd}</td>
-              <td><BadgeSituacao status={l.status} />{estaAtiva(l.status) && !["entregue", "retirada", "nao_entregue"].includes(l.status) && <span className="text-xs text-stone-400">Recebe</span>}</td>
+              <td><BadgeSituacao status={l.status} liberada={l.liberada} />{!l.liberada && estaAtiva(l.status) && !["entregue", "retirada", "nao_entregue"].includes(l.status) && <span className="text-xs text-stone-400">Recebe</span>}</td>
               <td className="text-right">
                 {(l.status === "programada" || l.status === "reagendada") && <form action={alternarPuloLinha.bind(null, semanaId, l.assinatura_id)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><SkipForward size={13} />Pular</SubmitButton></form>}
+                {l.status === "suspensa_atraso" && <form action={alternarLiberacaoAtraso.bind(null, semanaId, l.assinatura_id, true)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><Send size={13} />Enviar mesmo assim</SubmitButton></form>}
+                {l.liberada && (l.status === "programada" || l.status === "reagendada") && <form action={alternarLiberacaoAtraso.bind(null, semanaId, l.assinatura_id, false)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><Undo2 size={13} />Suspender</SubmitButton></form>}
                 {l.status === "pulada" && <form action={alternarPuloLinha.bind(null, semanaId, l.assinatura_id)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><Undo2 size={13} />Voltar</SubmitButton></form>}
               </td>
             </tr>

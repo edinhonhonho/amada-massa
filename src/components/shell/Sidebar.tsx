@@ -1,21 +1,14 @@
 "use client";
 
-import { LogOut, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import Avatar from "@/components/ui/Avatar";
 import Kbd from "@/components/ui/Kbd";
-import LogoApp from "@/components/LogoApp";
-import SairBotao from "@/components/SairBotao";
 import { gruposVisiveis } from "@/lib/nav";
 import { useModificador } from "./useModificador";
 
-const ROTULO_PERFIL: Record<string, string> = { admin: "Administrador", operacao: "Operação", entregador: "Entregador" };
-
-export default function Sidebar({
-  admin, nome, perfil, sair,
-}: { admin: boolean; nome: string; perfil: string; sair: () => Promise<void> }) {
+export default function Sidebar({ admin }: { admin: boolean }) {
   const caminho = usePathname();
   const mod = useModificador();
   const ativo = (href: string) => caminho === href || caminho.startsWith(`${href}/`);
@@ -41,16 +34,10 @@ export default function Sidebar({
 
   return (
     <aside className={`nao-imprimir sticky top-3 flex h-[calc(100dvh-1.5rem)] shrink-0 flex-col rounded-[28px] bg-painel ring-1 ring-stone-900/[0.04] transition-[width] duration-200 ${recolhida ? "w-[76px]" : "w-[252px]"}`}>
-      <div className={`flex items-center ${recolhida ? "flex-col gap-2 px-3 pb-2 pt-5" : "gap-1 pb-3 pl-5 pr-3 pt-5"}`}>
-        <Link href="/semana" className="flex min-w-0 flex-1 items-center gap-2.5" title="Amada Massa">
-          <LogoApp tamanho={38} />
-          {!recolhida && (
-            <div className="min-w-0 leading-tight">
-              <div className="truncate font-semibold tracking-tight">Amada Massa</div>
-              <div className="truncate text-xs text-stone-500">Gestão do Clube do Pão</div>
-            </div>
-          )}
-        </Link>
+      <div className={`flex items-center ${recolhida ? "justify-center px-3 pb-2 pt-5" : "gap-1 pb-3 pl-5 pr-3 pt-5"}`}>
+        {!recolhida && (
+          <Link href="/semana" className="min-w-0 flex-1 truncate font-semibold tracking-tight" title="Amada Massa">Amada Massa</Link>
+        )}
         <button type="button" onClick={alternar} title={`${recolhida ? "Abrir" : "Recolher"} o menu (${mod} B)`} aria-label={recolhida ? "Abrir o menu lateral" : "Recolher o menu lateral"} className="btn-ghost !p-2 text-stone-400 hover:text-stone-700">
           {recolhida ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
         </button>
@@ -69,7 +56,7 @@ export default function Sidebar({
 
       )}
 
-      <nav className={`flex-1 overflow-y-auto pb-3 ${recolhida ? "px-3" : "px-4"}`}>
+      <nav className={`rolagem-discreta flex-1 overflow-y-auto pb-4 ${recolhida ? "px-3" : "px-4"}`}>
         {gruposVisiveis(admin).map((g, gi) => (
           <div key={gi} className="mt-4 first:mt-2">
             {g.titulo && (recolhida ? <div className="mx-3 mb-2 h-px bg-stone-200/80" aria-hidden /> : <div className="mb-1 px-2 text-[11.5px] font-medium tracking-wide text-stone-400">{g.titulo}</div>)}
@@ -107,18 +94,6 @@ export default function Sidebar({
         ))}
       </nav>
 
-      {!recolhida && (
-        <div className="mx-3 mb-3">
-          <div className="flex items-center gap-2.5 rounded-2xl bg-white p-2.5 shadow-[0_0_0_1px_rgba(28,25,23,.05)]">
-            <Avatar nome={nome} tamanho={34} />
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-sm font-medium">{nome}</div>
-              <div className="text-xs text-stone-500">{ROTULO_PERFIL[perfil] ?? perfil}</div>
-            </div>
-            <form action={sair}><SairBotao className="btn-ghost !p-2" icone={<LogOut size={17} />} titulo="Sair" /></form>
-          </div>
-        </div>
-      )}
     </aside>
   );
 }

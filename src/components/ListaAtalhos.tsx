@@ -25,7 +25,7 @@ export default function ListaAtalhos() {
     </li>
   );
   return (
-    <div className="max-w-xl">
+    <div>
       <ul className="divide-y divide-stone-200/70">{gerais.map(([o, txt]) => <Linha key={txt} texto={txt} opcoes={o} />)}</ul>
       <p className="mt-3 text-xs leading-relaxed text-stone-500">Para ir a uma tela, aperte a letra do grupo e depois a letra da página, sem prefixo (a letra aparece ao passar o mouse no menu). Os atalhos não funcionam enquanto você digita num campo.</p>
     </div>

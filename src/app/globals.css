@@ -45,6 +45,21 @@ body { background: var(--color-fundo); letter-spacing: -0.006em; }
   }
   .btn-pequeno { @apply !px-3 !py-1.5 !text-[13px] !rounded-lg; }
 
+  /* rolagem fina e discreta (menu lateral): a barra só aparece ao passar o mouse; em telas de toque some */
+  .rolagem-discreta {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+  }
+  .rolagem-discreta:hover { scrollbar-color: rgb(214 211 209) transparent; }
+  .rolagem-discreta::-webkit-scrollbar { width: 6px; }
+  .rolagem-discreta::-webkit-scrollbar-track { background: transparent; }
+  .rolagem-discreta::-webkit-scrollbar-thumb { background: transparent; border-radius: 9999px; }
+  .rolagem-discreta:hover::-webkit-scrollbar-thumb { background: rgb(214 211 209); }
+  @media (hover: none) { .rolagem-discreta::-webkit-scrollbar { display: none; } .rolagem-discreta { scrollbar-width: none; } }
+
   /* ---------- superfícies ---------- */
   /* painel cinza-claro, como as seções do dashboard; o que fica dentro dele é branco */
   .cartao {

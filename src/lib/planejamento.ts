@@ -7,7 +7,7 @@ export type PaoSemana = { id: string; nome: string; descricao: string | null; in
 export type LinhaEntrega = {
   id: string; cliente_id: string; assinatura_id: string; nome: string; whatsapp: string | null; bairro: string | null; endereco: string;
   plano: string; modalidade: "entrega" | "coleta_ponto" | "coleta_padaria"; paesPlano: number;
-  status: string; qtd: number; manual: boolean; ordem: number; quantidades: Record<string, number>; lat: number | null; lng: number | null;
+  status: string; liberada: boolean; qtd: number; manual: boolean; ordem: number; quantidades: Record<string, number>; lat: number | null; lng: number | null;
   rua: string; numero: string; cidade: string; cep: string;
 };
 export type Grupo = {
@@ -31,7 +31,7 @@ export async function carregarSemanaCompleta(supabase: SupabaseClient, id: strin
     supabase.from("paes_semana").select("ordem, paes(id, nome, descricao, ingredientes, alergenos)").eq("semana_id", id).order("ordem").order("criado_em"),
     supabase
       .from("entregas")
-      .select("id, cliente_id, assinatura_id, rota_id, rota_nome, ponto_coleta_id, ponto_nome, ordem, qtd_prevista, status, paes_manual, clientes(nome, sobrenome, whatsapp, bairro, logradouro, numero, complemento, cidade, cep, lat, lng), assinaturas(planos(modalidade, nome, paes_por_semana), pontos_coleta(tipo)), entrega_paes(pao_id, quantidade)")
+      .select("id, cliente_id, assinatura_id, rota_id, rota_nome, ponto_coleta_id, ponto_nome, ordem, qtd_prevista, status, liberada_atraso, paes_manual, clientes(nome, sobrenome, whatsapp, bairro, logradouro, numero, complemento, cidade, cep, lat, lng), assinaturas(planos(modalidade, nome, paes_por_semana), pontos_coleta(tipo)), entrega_paes(pao_id, quantidade)")
       .eq("semana_id", id),
     supabase.from("rotas").select("id, nome, cor"),
   ]);
@@ -59,7 +59,7 @@ export async function carregarSemanaCompleta(supabase: SupabaseClient, id: strin
     const linha: LinhaEntrega = {
       id: e.id, cliente_id: e.cliente_id, assinatura_id: e.assinatura_id, nome: nomeCompleto(cli), whatsapp: cli.whatsapp, bairro: cli.bairro,
       endereco: [cli.logradouro && `${cli.logradouro}${cli.numero ? `, ${cli.numero}` : ""}`, cli.complemento].filter(Boolean).join(" - "),
-      plano: plano.nome, modalidade: plano.modalidade, paesPlano: plano.paes_por_semana, status: e.status, qtd: e.qtd_prevista, manual: e.paes_manual, ordem: e.ordem, quantidades, lat: cli.lat, lng: cli.lng,
+      plano: plano.nome, modalidade: plano.modalidade, paesPlano: plano.paes_por_semana, status: e.status, liberada: !!e.liberada_atraso, qtd: e.qtd_prevista, manual: e.paes_manual, ordem: e.ordem, quantidades, lat: cli.lat, lng: cli.lng,
       rua: cli.logradouro ?? "", numero: cli.numero ?? "", cidade: cli.cidade ?? "Porto Alegre", cep: cli.cep ?? "",
     };
 
