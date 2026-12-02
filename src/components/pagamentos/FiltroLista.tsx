@@ -1,6 +1,7 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Route, Search, Truck, X } from "lucide-react";
+import Seletor from "@/components/ui/Seletor";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -17,7 +18,7 @@ export default function FiltroLista({ alvo, chips, mes, modalidade, rota, modali
   modalidades: { valor: string; rotulo: string }[]; rotas: { valor: string; rotulo: string }[];
 }) {
   const router = useRouter();
-  const [, navegar] = useTransition();
+  const [carregando, navegar] = useTransition();
   const [q, setQ] = useState("");
   const [sit, setSit] = useState("todas");
   const [visiveis, setVisiveis] = useState<number | null>(null);
@@ -45,6 +46,15 @@ export default function FiltroLista({ alvo, chips, mes, modalidade, rota, modali
     setVisiveis(total);
   }, [q, sit, alvo]);
 
+  // enquanto o servidor refaz a lista com o novo filtro, ela fica esmaecida
+  useEffect(() => {
+    const raiz = document.querySelector<HTMLElement>(alvo);
+    if (!raiz) return;
+    raiz.style.opacity = carregando ? ".5" : "";
+    raiz.style.transition = "opacity .15s";
+    raiz.setAttribute("aria-busy", String(carregando));
+  }, [carregando, alvo]);
+
   function filtrar(novo: { modalidade?: string; rota?: string }) {
     const p = new URLSearchParams({ mes });
     const m = "modalidade" in novo ? novo.modalidade : modalidade;
@@ -67,14 +77,9 @@ export default function FiltroLista({ alvo, chips, mes, modalidade, rota, modali
             <button type="button" className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700" onClick={() => { setQ(""); campo.current?.focus(); }} aria-label="Limpar busca"><X size={15} /></button>
           )}
         </div>
-        <select className="campo !w-auto" value={modalidade ?? ""} onChange={(e) => filtrar({ modalidade: e.target.value || undefined })} aria-label="Modalidade">
-          <option value="">Todas as modalidades</option>
-          {modalidades.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
-        </select>
-        <select className="campo !w-auto" value={rota ?? ""} onChange={(e) => filtrar({ rota: e.target.value || undefined })} aria-label="Rota">
-          <option value="">Todas as rotas</option>
-          {rotas.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
-        </select>
+        <Seletor rotulo="Modalidade" todas="Todas as modalidades" icone={<Truck size={15} />} valor={modalidade} opcoes={modalidades} onChange={(v) => filtrar({ modalidade: v })} />
+        <Seletor rotulo="Rota" todas="Todas as rotas" icone={<Route size={15} />} valor={rota} opcoes={rotas} onChange={(v) => filtrar({ rota: v })} />
+        {carregando && <span className="text-xs text-stone-500" role="status">Atualizando…</span>}
       </div>
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por situação">
         {chips.map((c) => (

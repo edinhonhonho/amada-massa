@@ -22,12 +22,12 @@ async function recalcular(supabase: SupabaseClient, cobrancaId: string) {
   await supabase.rpc("reavaliar_entregas");
 }
 
-export async function darBaixa(f: FormData) {
+export async function darBaixa(f: FormData): Promise<{ ok: boolean }> {
   const { supabase, usuario } = await exigirEquipe();
   const cobrancaId = String(f.get("cobranca_id"));
   const valor = paraCentavos(String(f.get("valor") ?? ""));
-  if (!valor || valor <= 0) return;
-  await supabase.from("pagamentos").insert({
+  if (!valor || valor <= 0) return { ok: false };
+  const { error } = await supabase.from("pagamentos").insert({
     cobranca_id: cobrancaId,
     valor_centavos: valor,
     data: txt(f, "data") ?? hojeISO(),
@@ -35,8 +35,10 @@ export async function darBaixa(f: FormData) {
     observacao: txt(f, "observacao"),
     usuario_id: usuario.id,
   });
+  if (error) return { ok: false };
   await recalcular(supabase, cobrancaId);
   revalidatePath("/pagamentos");
+  return { ok: true };
 }
 
 export async function estornarPagamento(f: FormData) {

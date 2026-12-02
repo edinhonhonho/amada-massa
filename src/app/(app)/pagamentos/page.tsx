@@ -3,6 +3,7 @@ import Link from "next/link";
 import BotaoLembrar from "@/components/avisos/BotaoLembrar";
 import ComporAviso from "@/components/avisos/ComporAviso";
 import EvolucaoMeses, { type MesResumo } from "@/components/pagamentos/EvolucaoMeses";
+import FormBaixa from "@/components/pagamentos/FormBaixa";
 import FiltroLista from "@/components/pagamentos/FiltroLista";
 import ResumoMes from "@/components/pagamentos/ResumoMes";
 import Avatar from "@/components/ui/Avatar";
@@ -151,7 +152,7 @@ export default async function Pagamentos({ searchParams }: { searchParams: Promi
                         <div className="flex items-center gap-1.5">
                           {c.status === "pendente" && (
                             <Modal titulo="Dar baixa" descricao={`${nm} · ${reais(restante)} em aberto`} gatilho={<><HandCoins size={15} />Dar baixa</>} gatilhoClasse="btn btn-pequeno">
-                              <form action={darBaixa} className="flex flex-col gap-4">
+                              <FormBaixa acao={darBaixa} restante={restante} className="flex flex-col gap-4">
                                 <input type="hidden" name="cobranca_id" value={c.id} />
                                 <div className="grid grid-cols-2 gap-3">
                                   <div><label className="rotulo">Valor recebido (R$)</label><input className="campo" name="valor" defaultValue={(restante / 100).toFixed(2).replace(".", ",")} required /></div>
@@ -160,7 +161,7 @@ export default async function Pagamentos({ searchParams }: { searchParams: Promi
                                 <div><label className="rotulo">Forma de pagamento</label><select className="campo" name="forma">{Object.entries(FORMAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
                                 <div><label className="rotulo">Observação</label><input className="campo" name="observacao" placeholder="Opcional" /></div>
                                 <div className="flex justify-end"><SubmitButton>Confirmar pagamento</SubmitButton></div>
-                              </form>
+                              </FormBaixa>
                             </Modal>
                           )}
                           {c.status === "paga" && <span className="mr-1 text-xs text-emerald-700">Paga {pagos[0] && dataBR(pagos[0].data)}</span>}
