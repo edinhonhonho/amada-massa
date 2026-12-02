@@ -51,7 +51,7 @@ export function personalizar(texto: string, vars: Record<string, string | undefi
 
 /** Emoji de cada tipo de aviso na caixa de entrada do app. */
 export const EMOJI_TIPO: Record<string, string> = {
-  rota_iniciada: "🚲", proximo: "📍", entregue: "🍞", nao_entregue: "📦", sabor: "🥖", aviso: "📣",
+  rota_iniciada: "🚲", proximo: "📍", entregue: "🍞", nao_entregue: "📦", sabor: "🥖", aviso: "📣", ajuste: "✅",
 };
 
 /** "Hoje", "Ontem" ou "20/10", no fuso de Porto Alegre. */

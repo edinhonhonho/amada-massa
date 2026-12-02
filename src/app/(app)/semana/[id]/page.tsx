@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, Bell, Check, CircleCheck, FileDown, Lock, LockOpen, MapPin, Moon, MoreHorizontal, PackageCheck, Plus, RotateCcw, Send, SkipForward, Store, Trash2, Truck, Undo2, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Bell, Check, CircleCheck, FileDown, Lock, LockOpen, MapPin, Moon, MoreHorizontal, PackageCheck, Plus, ImageDown, RotateCcw, Send, SkipForward, Coins, Inbox, Store, Trash2, Truck, Undo2, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BuscaTabela from "@/components/BuscaTabela";
@@ -6,6 +6,7 @@ import ChipsBairro from "@/components/ChipsBairro";
 import EscolherPaes from "@/components/semana/EscolherPaes";
 import DestinosSemana from "@/components/semana/DestinosSemana";
 import MapaSemana from "@/components/semana/MapaSemana";
+import ImagensRotas from "@/components/semana/ImagensRotas";
 import Badge from "@/components/ui/Badge";
 import Modal from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
@@ -18,18 +19,20 @@ import { organizarRotasDaSemana } from "@/lib/rota-semanal";
 import { semAcento } from "@/lib/dados";
 import { carregarSemanaCompleta, estaAtiva, type Grupo, type PaoSemana } from "@/lib/planejamento";
 import { ETAPAS, estadoEtapas, etapaAtual, type EstadoEtapa } from "@/lib/etapas";
+import { imagensDaSemana } from "@/lib/imagem-doc";
 import { STATUS_SEMANA } from "@/lib/semana";
+import { DIAS } from "@/lib/horarios";
 import {
   alternarLiberacaoAtraso, alternarListaFechada, alternarPuloLinha, alternarSemProducao, avisarSaborMembros, excluirSemana,
-  marcarRetirada, moverClientes, restaurarDivisao, salvarQuantidades, salvarSemana,
+  darCreditoEntrega, marcarRetirada, moverClientes, restaurarDivisao, salvarQuantidades, salvarSemana, usarCreditoNaSemana,
 } from "../../planejamento/actions";
 
 const slug = (chave: string) => chave.replace(/[^a-z0-9]+/gi, "-");
 const pdfHref = (semana: string, chave: string) => `/semana/${semana}/pdf/${slug(chave).replace(/^rota-sem$/, "rota-sem")}`;
 
-function BadgeSituacao({ status, liberada }: { status: string; liberada?: boolean }) {
+function BadgeSituacao({ status, liberada, obs }: { status: string; liberada?: boolean; obs?: string | null }) {
   if (liberada && (status === "programada" || status === "reagendada")) return <Badge tom="ambar">Liberado apesar do atraso</Badge>;
-  if (status === "pulada") return <Badge tom="cinza">Pulou a semana</Badge>;
+  if (status === "pulada") return <Badge tom="cinza">{obs === "Ausência combinada" ? "Fora (combinado)" : "Pulou a semana"}</Badge>;
   if (status === "suspensa_atraso") return <Badge tom="laranja">Suspenso por atraso</Badge>;
   if (status === "entregue" || status === "retirada") return <Badge tom="verde" ponto>{status === "entregue" ? "Entregue" : "Retirou"}</Badge>;
   if (status === "nao_entregue") return <Badge tom="vermelho">Não entregue</Badge>;
@@ -161,7 +164,7 @@ function Checklist({ id, itens }: { id: string; itens: { ok: boolean; texto: str
 }
 
 /** Etapa 2: todos que recebem na semana, com o destino de cada um e a opção de pular. */
-function ListaClientes({ grupos, semanaId }: { grupos: Grupo[]; semanaId: string }) {
+function ListaClientes({ grupos, semanaId, saldos }: { grupos: Grupo[]; semanaId: string; saldos: Map<string, number> }) {
   const linhas = grupos.flatMap((g) => g.linhas.map((l) => ({ l, g }))).sort((a, b) => a.l.nome.localeCompare(b.l.nome, "pt-BR"));
   if (!linhas.length) return <div className="cartao"><Vazio icone={Users} titulo="Nenhum cliente com assinatura ativa" texto="Clientes com assinatura ativa entram sozinhos na semana. Cadastre ou reative um cliente para ele aparecer aqui." /></div>;
   const conta = (f: (s: string) => boolean) => linhas.filter(({ l }) => f(l.status)).length;
@@ -184,14 +187,18 @@ function ListaClientes({ grupos, semanaId }: { grupos: Grupo[]; semanaId: string
             <tr key={l.id} data-busca={semAcento(`${l.nome} ${g.chave === "rota:sem" ? "sem rota" : g.nome} ${l.bairro ?? ""}`)} className={estaAtiva(l.status) ? "" : "opacity-65"}>
               <td><Link href={`/clientes/${l.cliente_id}`} className="font-medium hover:underline">{l.nome}</Link></td>
               <td className="text-sm text-stone-600">{l.paesPlano} {l.paesPlano > 1 ? "pães" : "pão"}/sem</td>
-              <td className="text-sm text-stone-600">{g.chave === "rota:sem" ? <span className="text-amber-800">Sem rota</span> : g.nome}<span className="ml-1.5 text-xs text-stone-400">{g.tipo === "entrega" ? "entrega" : g.tipo === "padaria" ? "padaria" : "ponto"}</span></td>
-              <td className="text-center font-semibold">{l.qtd}</td>
-              <td><BadgeSituacao status={l.status} liberada={l.liberada} />{!l.liberada && estaAtiva(l.status) && !["entregue", "retirada", "nao_entregue"].includes(l.status) && <span className="text-xs text-stone-400">Recebe</span>}</td>
+              <td className="text-sm text-stone-600">{g.chave === "rota:sem" ? <span className="text-amber-800">Sem rota</span> : g.nome}<span className="ml-1.5 text-xs text-stone-400">{g.tipo === "entrega" ? "entrega" : g.tipo === "padaria" ? "padaria" : "ponto"}</span>
+                {l.padaria && <Badge tom="azul">Só nesta semana</Badge>}
+                {(l.dia != null || l.janela) && <span className="mt-0.5 block text-xs text-sky-800">{[l.dia != null ? `Entregar ${DIAS[l.dia].toLowerCase()}` : null, l.janela ? `em casa ${l.janela}` : null].filter(Boolean).join(" · ")}</span>}</td>
+              <td className="text-center font-semibold">{l.qtd}{l.extra > 0 && <span className="block text-[11px] font-normal text-emerald-700">+{l.extra} extra</span>}</td>
+              <td><BadgeSituacao status={l.status} liberada={l.liberada} obs={l.obs} />{!l.liberada && estaAtiva(l.status) && !["entregue", "retirada", "nao_entregue"].includes(l.status) && <span className="text-xs text-stone-400">Recebe</span>}</td>
               <td className="text-right">
+                {(saldos.get(l.cliente_id) ?? 0) > 0 && l.extra === 0 && (l.status === "programada" || l.status === "reagendada") && <form action={usarCreditoNaSemana.bind(null, semanaId, l.cliente_id, saldos.get(l.cliente_id) ?? 1)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs text-emerald-800"><Coins size={13} />Enviar {saldos.get(l.cliente_id)} do crédito</SubmitButton></form>}
                 {(l.status === "programada" || l.status === "reagendada") && <form action={alternarPuloLinha.bind(null, semanaId, l.assinatura_id)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><SkipForward size={13} />Pular</SubmitButton></form>}
                 {l.status === "suspensa_atraso" && <form action={alternarLiberacaoAtraso.bind(null, semanaId, l.assinatura_id, true)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><Send size={13} />Enviar mesmo assim</SubmitButton></form>}
                 {l.liberada && (l.status === "programada" || l.status === "reagendada") && <form action={alternarLiberacaoAtraso.bind(null, semanaId, l.assinatura_id, false)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><Undo2 size={13} />Suspender</SubmitButton></form>}
-                {l.status === "pulada" && <form action={alternarPuloLinha.bind(null, semanaId, l.assinatura_id)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><Undo2 size={13} />Voltar</SubmitButton></form>}
+                {l.status === "pulada" && l.obs === "Ausência combinada" && <Link href="/ajustes" className="btn-ghost !px-2 !py-1 text-xs">Ver ajuste</Link>}
+                {l.status === "pulada" && l.obs !== "Ausência combinada" && <form action={alternarPuloLinha.bind(null, semanaId, l.assinatura_id)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs"><Undo2 size={13} />Voltar</SubmitButton></form>}
               </td>
             </tr>
           ))}
@@ -233,7 +240,7 @@ function Etapas({ semanaId, estados, atual }: { semanaId: string; estados: Estad
 }
 
 /** Etapa 4: como anda cada destino na semana, e o que precisa de atenção. */
-function Acompanhamento({ grupos, semanaId }: { grupos: Grupo[]; semanaId: string }) {
+function Acompanhamento({ grupos, semanaId, saldos }: { grupos: Grupo[]; semanaId: string; saldos: Map<string, number> }) {
   if (!grupos.length) return <div className="cartao"><Vazio icone={Truck} titulo="Nada para acompanhar" texto="Quando houver clientes na semana, o andamento de cada rota e ponto aparece aqui." /></div>;
   const feitas = (g: Grupo) => g.linhas.filter((l) => l.status === "entregue" || l.status === "retirada").length;
   const falhas = grupos.flatMap((g) => g.linhas.filter((l) => l.status === "nao_entregue" || l.status === "suspensa_atraso").map((l) => ({ l, g })));
@@ -247,7 +254,11 @@ function Acompanhamento({ grupos, semanaId }: { grupos: Grupo[]; semanaId: strin
               <li key={l.id} className="flex items-center gap-3 px-5 py-3 text-sm">
                 <Link href={`/clientes/${l.cliente_id}`} className="font-medium hover:underline">{l.nome}</Link>
                 <span className="text-stone-400">{g.chave === "rota:sem" ? "Sem rota" : g.nome}</span>
-                <span className="ml-auto"><BadgeSituacao status={l.status} /></span>
+                <span className="ml-auto flex items-center gap-2">
+                  {l.status === "nao_entregue" && <form action={darCreditoEntrega.bind(null, semanaId, l.id)}><SubmitButton className="btn-ghost !px-2 !py-1 text-xs text-emerald-800" ><Coins size={13} />Dar crédito de {l.qtd} {l.qtd === 1 ? "pão" : "pães"}</SubmitButton></form>}
+                  {(saldos.get(l.cliente_id) ?? 0) > 0 && <span className="text-xs text-emerald-700">tem {saldos.get(l.cliente_id)} de crédito</span>}
+                  <BadgeSituacao status={l.status} />
+                </span>
               </li>
             ))}
           </ul>
@@ -304,6 +315,11 @@ export default async function Semana({ params, searchParams }: { params: Promise
   ]);
   if (!dados) notFound();
   const { semana: s, paes, grupos, totalPaes, totaisPorPao, clientes } = dados;
+  const [{ count: ajustesPendentes }, { data: saldosLista }] = await Promise.all([
+    supabase.from("ajustes").select("id", { count: "exact", head: true }).eq("status", "pendente").lte("de", s.fim).gte("ate", s.inicio),
+    supabase.rpc("saldos_creditos"),
+  ]);
+  const saldos = new Map(((saldosLista ?? []) as { cliente_id: string; saldo: number }[]).map((x) => [x.cliente_id, x.saldo]));
 
   const doTipo = (t: Grupo["tipo"]) => grupos.filter((g) => g.tipo === t);
   const somaTipo = (t: Grupo["tipo"]) => doTipo(t).reduce((a, g) => ({ c: a.c + g.ativos, p: a.p + g.totalPaes }), { c: 0, p: 0 });
@@ -369,6 +385,11 @@ export default async function Semana({ params, searchParams }: { params: Promise
       {avisados !== undefined && <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 shadow-sm">Aviso enviado para {avisados} membro(s) com o app.</p>}
       {erro && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800 shadow-sm">{erro}</p>}
       {s.lista_fechada && <p className="mb-4 flex items-center gap-2 rounded-xl bg-stone-100 p-3 text-sm text-stone-700 shadow-sm"><Lock size={15} />Lista fechada: novos clientes e pagamentos não alteram esta semana. As quantidades ainda podem ser ajustadas.</p>}
+      {!!ajustesPendentes && (
+        <Link href={`/ajustes?semana=${s.inicio}`} className="mb-4 flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900 shadow-sm transition hover:bg-amber-100">
+          <Inbox size={15} />{ajustesPendentes} {ajustesPendentes === 1 ? "pedido de ajuste espera" : "pedidos de ajuste esperam"} para esta semana. Aplicar agora →
+        </Link>
+      )}
       {s.sem_producao && <p className="mb-4 rounded-xl bg-stone-100 p-3 text-sm text-stone-700 shadow-sm">Semana sem produção: ninguém recebe pães.</p>}
 
       <Etapas semanaId={id} estados={estados} atual={etapa} />
@@ -388,6 +409,7 @@ export default async function Semana({ params, searchParams }: { params: Promise
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
         {paes.length > 0 && <form action={avisarSaborMembros}><input type="hidden" name="id" value={id} /><SubmitButton className="btn-sec"><Bell size={16} />Avisar os clientes sobre os pães</SubmitButton></form>}
         <a href={`/semana/${id}/pdf/producao`} target="_blank" className="btn-sec"><FileDown size={16} />PDF da produção</a>
+        {grupos.length > 0 && !s.sem_producao && <ImagensRotas semanaId={id} inicio={s.inicio} imagens={imagensDaSemana(dados)} />}
         <form action={alternarListaFechada}><input type="hidden" name="id" value={id} /><input type="hidden" name="fechar" value={s.lista_fechada ? "0" : "1"} />
           <SubmitButton className={s.lista_fechada ? "btn-sec" : "btn"}>{s.lista_fechada ? <><LockOpen size={16} />Reabrir lista</> : <><Lock size={16} />Fechar a lista da semana</>}</SubmitButton></form>
       </div>
@@ -412,7 +434,10 @@ export default async function Semana({ params, searchParams }: { params: Promise
                   <td>{g.ativos}</td>
                   {paes.map((p) => <td key={p.id} className="text-center">{g.totais[p.id] ?? 0}</td>)}
                   <td className="text-center font-semibold">{g.totalPaes}</td>
-                  <td className="text-right">{g.tipo !== "entrega" && <a href={pdfHref(id, g.chave)} target="_blank" className="btn-ghost !px-2 !py-1 text-xs"><FileDown size={13} />PDF</a>}</td>
+                  <td className="whitespace-nowrap text-right">
+                    <a href={`/semana/${id}/imagem/${slug(g.chave)}`} target="_blank" className="btn-ghost !px-2 !py-1 text-xs"><ImageDown size={13} />Imagem</a>
+                    <a href={pdfHref(id, g.chave)} target="_blank" className="btn-ghost !px-2 !py-1 text-xs"><FileDown size={13} />PDF</a>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -454,9 +479,9 @@ export default async function Semana({ params, searchParams }: { params: Promise
         </>
       )}
 
-      {etapa === "clientes" && <ListaClientes grupos={grupos} semanaId={id} />}
+      {etapa === "clientes" && <ListaClientes grupos={grupos} semanaId={id} saldos={saldos} />}
 
-      {etapa === "acompanhar" && <Acompanhamento grupos={grupos} semanaId={id} />}
+      {etapa === "acompanhar" && <Acompanhamento grupos={grupos} semanaId={id} saldos={saldos} />}
 
       <nav className="mt-8 flex items-center justify-between border-t border-stone-200/70 pt-5" aria-label="Etapas da semana">
         {indice > 0 ? <Link href={link(ETAPAS[indice - 1].id)} className="btn-sec"><ArrowLeft size={16} />{ETAPAS[indice - 1].rotulo}</Link> : <span />}

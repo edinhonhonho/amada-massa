@@ -1,5 +1,5 @@
 import {
-  Ban, Bell, HeartHandshake, CalendarClock, Check, FileDown, History, MapPin, Pause, Pencil, Play, Plus, Repeat, Trash2, Truck, Wallet,
+  Ban, Bell, Coins, HeartHandshake, Inbox, CalendarClock, Check, FileDown, History, MapPin, Pause, Pencil, Play, Plus, Repeat, Trash2, Truck, Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,6 +18,11 @@ import { ROTULO_SITUACAO, situacaoCobranca, type Situacao } from "@/lib/pagament
 import { rotaDoCliente } from "@/lib/bairros";
 import { STATUS_ENTREGA } from "@/lib/semana";
 import { concluirContato, excluirCliente, mudarStatus, registrarContato } from "../actions";
+import FormAjuste from "@/components/ajustes/FormAjuste";
+import { fimDaSemana, rotuloPeriodo, textoAjuste, type Ajuste } from "@/lib/ajustes";
+import { adicionarDias } from "@/lib/pagamentos";
+import { numeroSemanaISO, segundaDe } from "@/lib/semana";
+import { criarAjuste, lancarCredito } from "../../ajustes/actions";
 import TrocarPlanoForm from "./TrocarPlanoForm";
 
 const TOM_SIT: Record<Situacao, Tom> = { em_dia: "verde", a_vencer: "azul", vence_hoje: "ambar", atrasado: "laranja", atraso_critico: "vermelho", sem_cobranca: "cinza" };
@@ -28,12 +33,13 @@ const Linha = ({ rotulo, children }: { rotulo: string; children: React.ReactNode
   <div className="flex gap-3 py-2 text-sm"><dt className="w-28 shrink-0 text-stone-500">{rotulo}</dt><dd className="min-w-0 flex-1 text-stone-900">{children}</dd></div>
 );
 
-export default async function Cliente({ params }: { params: Promise<{ id: string }> }) {
+export default async function Cliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { id } = await params;
+  const { ok: avisoOk, erro: avisoErro } = await searchParams;
   const { supabase, usuario } = await exigirEquipe();
   const hoje = hojeISO();
 
-  const [{ data: c }, { data: assinaturas }, { data: contatos }, { data: planos }, { data: pontos }, { data: entregas }, { data: membro }, { count: aparelhos }, { data: atrib }, { data: rotasAtivas }, faixas, { data: cobrancas }, modelosAviso] = await Promise.all([
+  const [{ data: c }, { data: assinaturas }, { data: contatos }, { data: planos }, { data: pontos }, { data: entregas }, { data: membro }, { count: aparelhos }, { data: atrib }, { data: rotasAtivas }, faixas, { data: cobrancas }, modelosAviso, { data: ajustesCliente }, { data: creditos }] = await Promise.all([
     supabase.from("clientes").select("*").eq("id", id).single(),
     supabase.from("assinaturas").select("*, planos(nome, modalidade, paes_por_semana, valor_centavos), pontos_coleta(nome)").eq("cliente_id", id).order("inicio", { ascending: false }),
     supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).order("criado_em", { ascending: false }),
@@ -47,6 +53,8 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
     faixasEmCache(),
     supabase.from("cobrancas").select("id, competencia, valor_centavos, vencimento, status, assinaturas!inner(cliente_id)").eq("assinaturas.cliente_id", id).order("competencia", { ascending: false }).limit(8),
     carregarModelosAviso(supabase),
+    supabase.from("ajustes").select("*").eq("cliente_id", id).in("status", ["pendente", "aplicado"]).gte("ate", hoje).order("de"),
+    supabase.from("creditos_paes").select("id, quantidade, motivo, criado_em").eq("cliente_id", id).order("criado_em", { ascending: false }).limit(8),
   ]);
   if (!c) notFound();
 
@@ -61,6 +69,12 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
 
   const cobMes = cobrancas?.find((b) => b.competencia === `${hoje.slice(0, 7)}-01`) ?? cobrancas?.[0];
   const sit = cobMes ? situacaoCobranca(cobMes, hoje, faixas) : null;
+  const saldoCredito = (creditos ?? []).reduce((t, k) => t + k.quantidade, 0);
+  const estaSemana = segundaDe(hoje);
+  const semanasAjuste = Array.from({ length: 30 }, (_, i) => {
+    const inicio = adicionarDias(estaSemana, i * 7);
+    return { valor: inicio, rotulo: `${i === 0 ? "Esta semana" : i === 1 ? "Semana que vem" : `Semana ${numeroSemanaISO(inicio)}`} · ${inicio.slice(8, 10)}/${inicio.slice(5, 7)} a ${fimDaSemana(inicio).slice(8, 10)}/${fimDaSemana(inicio).slice(5, 7)}` };
+  });
   const proximo = contatos?.find((k) => k.proximo_passo && !k.concluido);
 
   type Evento = { data: string; titulo: string; detalhe?: string; tom: string };
@@ -107,6 +121,8 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
           <Link className="btn-sec" href={`/clientes/${id}/editar`}><Pencil size={15} />Editar</Link>
         </>}
       />
+      {avisoOk && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 shadow-sm">{avisoOk}</p>}
+      {avisoErro && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800 shadow-sm">{avisoErro}</p>}
 
       {proximo && (
         <form action={concluirContato} className="mb-5 flex items-center gap-3 rounded-xl bg-amber-50 shadow-sm px-4 py-3 text-sm text-amber-950">
@@ -228,6 +244,41 @@ export default async function Cliente({ params }: { params: Promise<{ id: string
                 ))}
               </ol>
             ) : <p className="text-sm text-stone-500">Nada registrado ainda.</p>}
+          </section>
+
+          <section className="cartao" id="ajustes">
+            <div className="cartao-titulo"><Inbox size={17} className="text-stone-400" />Ajustes e crédito de pães
+              <span className="ml-auto flex items-center gap-2">
+                {saldoCredito > 0 && <Badge tom="verde">{saldoCredito} {saldoCredito === 1 ? "pão" : "pães"} de crédito</Badge>}
+                <Modal titulo="Lançar crédito de pães" descricao="Pães que o cliente tem a receber (ou desconte com número negativo)." gatilho={<Coins size={14} />} gatilhoClasse="btn-ghost !p-2">
+                  <form action={lancarCredito.bind(null, id)} className="flex flex-col gap-4">
+                    <div><label className="rotulo" htmlFor="cr-q">Pães</label><input id="cr-q" name="quantidade" type="number" className="campo" defaultValue={1} required /></div>
+                    <div><label className="rotulo" htmlFor="cr-m">Motivo</label><input id="cr-m" name="motivo" className="campo" placeholder="Ex.: não recebeu na semana de 10/02" /></div>
+                    <div className="flex justify-end"><SubmitButton>Lançar</SubmitButton></div>
+                  </form>
+                </Modal>
+                <Modal titulo="Novo ajuste" descricao={nome} gatilho={<><Plus size={14} />Ajuste</>} gatilhoClasse="btn-sec btn-pequeno" largo>
+                  <FormAjuste acao={criarAjuste} clientes={[{ id, nome }]} semanas={semanasAjuste} saldos={{ [id]: saldoCredito }} clienteInicial={id} voltarPara={`/clientes/${id}`} />
+                </Modal>
+              </span>
+            </div>
+            {ajustesCliente?.length ? (
+              <ul className="mb-3 divide-y divide-stone-100">
+                {(ajustesCliente as unknown as Ajuste[]).map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 py-2 text-sm">
+                    <span className="flex-1"><b>{textoAjuste(a)}</b>{a.tipo !== "ausencia" && <span className="text-stone-500"> · {rotuloPeriodo(a.de, a.ate)}</span>}{a.observacao && <span className="block text-xs text-stone-500">{a.observacao}</span>}</span>
+                    <Badge tom={a.status === "aplicado" ? "verde" : "ambar"}>{a.status === "aplicado" ? "Aplicado" : "Aguardando"}</Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mb-3 text-sm text-stone-500">Nenhum ajuste combinado daqui para frente.</p>}
+            {creditos?.length ? (
+              <details className="text-sm"><summary className="cursor-pointer text-stone-500">Histórico de crédito</summary>
+                <ul className="mt-2 divide-y divide-stone-100">
+                  {creditos.map((k) => <li key={k.id} className="flex gap-3 py-1.5"><span className="w-12 font-medium tabular-nums">{k.quantidade > 0 ? `+${k.quantidade}` : k.quantidade}</span><span className="flex-1 text-stone-600">{k.motivo ?? "—"}</span><span className="text-xs text-stone-400">{dataBR(k.criado_em)}</span></li>)}
+                </ul>
+              </details>
+            ) : null}
           </section>
 
           <section className="cartao">

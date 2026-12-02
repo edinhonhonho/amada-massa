@@ -58,7 +58,7 @@ O membro só entra se o e-mail estiver na ficha do cliente (e o cliente não est
 
 ## Configuração
 
-1. **Supabase** (região São Paulo): rode no SQL Editor, em ordem, `supabase/migrations/0001_base.sql`, `0002_financeiro_rotas_semanas.sql`, `0003_apps_entregador_membro.sql`, `0004_planos_pontos_paes_mapa.sql`, `0005_catalogo_paes_quantidades.sql` `0006_apoio_e_paes_tradicionais.sql` (**sozinha**, antes de importar dados: adiciona a modalidade de apoio recorrente) `0007_central_de_avisos.sql` (histórico de avisos, freio de tentativas de login e resumo mensal de cobranças) `0008_modelos_de_aviso.sql` (modelos de aviso editáveis) `0009_rotas_por_bairro.sql` (rotas por bairro), `0010_paes_sem_distincao.sql` (os pães da semana são divididos igualmente, sem distinção entre eles) e `0011_liberar_suspenso_por_atraso.sql` (permite enviar a semana a um cliente suspenso por atraso) e `0012_consultas_eficientes.sql` (baixa de pagamento, quantidades e avisos em uma única operação, mais rápidas e sem gravação pela metade). Se aparecer o erro “Could not find the 'bairros' column of 'rotas'”, é porque a 0009 ainda não foi executada.
+1. **Supabase** (região São Paulo): rode no SQL Editor, em ordem, `supabase/migrations/0001_base.sql`, `0002_financeiro_rotas_semanas.sql`, `0003_apps_entregador_membro.sql`, `0004_planos_pontos_paes_mapa.sql`, `0005_catalogo_paes_quantidades.sql` `0006_apoio_e_paes_tradicionais.sql` (**sozinha**, antes de importar dados: adiciona a modalidade de apoio recorrente) `0007_central_de_avisos.sql` (histórico de avisos, freio de tentativas de login e resumo mensal de cobranças) `0008_modelos_de_aviso.sql` (modelos de aviso editáveis) `0009_rotas_por_bairro.sql` (rotas por bairro), `0010_paes_sem_distincao.sql` (os pães da semana são divididos igualmente, sem distinção entre eles) e `0011_liberar_suspenso_por_atraso.sql` (permite enviar a semana a um cliente suspenso por atraso) `0012_consultas_eficientes.sql` (baixa de pagamento, quantidades e avisos em uma única operação, mais rápidas e sem gravação pela metade) e `0013_ajustes_da_semana.sql` (caixa de ajustes, ausências em intervalo, crédito de pães e pedidos feitos pelo cliente no app). Se aparecer o erro “Could not find the 'bairros' column of 'rotas'”, é porque a 0009 ainda não foi executada.
 2. **Supabase → Authentication**:
    - *Sign In / Providers → Email*: deixe ligado; desligue **Allow new users to sign up**.
    - *URL Configuration*: Site URL = endereço do app; Redirect URLs = `https://SEU-APP/auth/callback` (e `http://localhost:3000/auth/callback`).
@@ -72,6 +72,13 @@ O membro só entra se o e-mail estiver na ficha do cliente (e o cliente não est
 5. **Vercel**: importe o repositório e defina as variáveis de `.env.example`: URL e chave pública do Supabase, `SUPABASE_SERVICE_ROLE_KEY` (secreta!), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Faça um redeploy depois de mudar variáveis.
 6. **Local**: `cp .env.example .env.local`, preencha e rode `npm install && npm run dev`.
 7. **Backup**: secret `SUPABASE_DB_URL` no GitHub (ver `docs/backup.md`).
+
+## Rotina semanal
+
+1. **Ajustes** (menu Entregas): tudo o que os clientes pedem para mudar durante a semana — vai ficar fora (uma ou várias semanas), receber em outro dia, buscar na padaria, só estar em casa num horário, receber pães a mais. Registre ali (ou deixe o cliente pedir pelo app, aba *Pedidos*) e aplique: a programação da semana se ajusta sozinha, inclusive as semanas ainda não criadas. Há um resumo por semana ("o que mudou") para conferir na sexta.
+2. **Crédito de pães**: pão que não chegou vira crédito do cliente (botão em *Esta semana → Acompanhar* ou na ficha do cliente); o crédito é enviado na semana seguinte com um clique, e o cliente também pode pedir pelo app.
+3. **Esta semana**: pães, clientes, rotas, produção e entregas, como antes. Na etapa de produção, **Imagens das rotas** gera uma imagem por rota (e por ponto de retirada) para mandar no WhatsApp, com o botão *Compartilhar todas*; o PDF continua disponível.
+4. O prazo para o cliente pedir ajustes (padrão: quinta-feira às 18h da semana anterior) muda em *Configurações*.
 
 ## Observações
 

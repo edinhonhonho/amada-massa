@@ -11,7 +11,7 @@ import { sairMembro } from "./actions";
 export const dynamic = "force-dynamic";
 
 const TOM_TIPO: Record<string, string> = {
-  rota_iniciada: "bg-amber-100", proximo: "bg-sky-100", entregue: "bg-emerald-100", nao_entregue: "bg-red-100", sabor: "bg-orange-100", aviso: "bg-violet-100",
+  rota_iniciada: "bg-amber-100", proximo: "bg-sky-100", entregue: "bg-emerald-100", nao_entregue: "bg-red-100", sabor: "bg-orange-100", aviso: "bg-violet-100", ajuste: "bg-emerald-100",
 };
 
 type Notificacao = { id: string; tipo: string; titulo: string; corpo: string; criada_em: string; lida_em: string | null };

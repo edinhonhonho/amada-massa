@@ -33,4 +33,7 @@ $P -f migrations/0011_liberar_suspenso_por_atraso.sql
 $P -f migrations/0012_consultas_eficientes.sql
 $P -f tests/10_consultas_eficientes.sql | tee /tmp/saida10.txt | grep -q ok10
 ! grep -E "\| f$" /tmp/saida10.txt || { echo "teste 10 com verificação falsa"; cat /tmp/saida10.txt; exit 1; }
-echo "OK: migrações 0001-0012 e testes 01-10 passaram."
+$P -f migrations/0013_ajustes_da_semana.sql
+$P -f tests/11_ajustes_creditos_pedidos.sql | tee /tmp/saida11.txt | grep -q ok11
+! grep -E "\| f$" /tmp/saida11.txt || { echo "teste 11 com verificação falsa"; cat /tmp/saida11.txt; exit 1; }
+echo "OK: migrações 0001-0013 e testes 01-11 passaram."

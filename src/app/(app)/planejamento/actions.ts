@@ -295,6 +295,35 @@ export async function marcarRetirada(semana: string, entregaId: string, _f?: For
   refresh(semana);
 }
 
+/** Pão que não chegou vira crédito do cliente (uma vez por entrega). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function darCreditoEntrega(semana: string, entregaId: string, _f?: FormData) {
+  const { supabase } = await exigirEquipe();
+  const { error } = await supabase.rpc("creditar_entrega", { p_entrega: entregaId });
+  if (error) return falhou(semana, error.message.replace(/^.*?:\s*/, ""));
+  refresh(semana);
+}
+
+/** Envia nesta semana os pães que o cliente tem de crédito (cria o ajuste de pães extras e já aplica). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function usarCreditoNaSemana(semana: string, clienteId: string, quantidade: number, _f?: FormData) {
+  const { supabase, usuario } = await exigirEquipe();
+  const { data: s } = await supabase.from("semanas").select("inicio, fim").eq("id", semana).single();
+  if (!s) return falhou(semana, "Semana não encontrada.");
+  const { data: novo, error } = await supabase.from("ajustes").insert({
+    cliente_id: clienteId, tipo: "extra", de: s.inicio, ate: s.fim, qtd_extra: Math.min(50, Math.max(1, quantidade)), usar_credito: true,
+    observacao: "Crédito de pães usado na semana", origem: "equipe", criado_por: usuario.id,
+  }).select("id").single();
+  if (error || !novo) return falhou(semana, "Não foi possível usar o crédito.");
+  const r = await supabase.rpc("aplicar_ajuste", { p_ajuste: novo.id });
+  if (r.error) {
+    await supabase.from("ajustes").delete().eq("id", novo.id);
+    return falhou(semana, r.error.message.replace(/^.*?:\s*/, ""));
+  }
+  refresh(semana);
+  revalidatePath("/ajustes");
+}
+
 /** Recalcula a ordem das paradas e o caminho de todas as rotas da semana (depois de corrigir localizações, por exemplo). */
 export async function reorganizarRotas(semana: string, ...resto: unknown[]) {
   void resto; // o último argumento é o FormData do formulário

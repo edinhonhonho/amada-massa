@@ -3,6 +3,7 @@ import { DIAS_CURTO } from "@/lib/horarios";
 import { gerarPdf, type ColunaPdf, type DocPdf } from "@/lib/pdf";
 import { carregarSemanaCompleta, estaAtiva, type Grupo, type SemanaCompleta } from "@/lib/planejamento";
 import { hojeISO } from "@/lib/format";
+import { tagsDaLinha } from "@/lib/imagem-doc";
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const slug = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -45,7 +46,7 @@ function docRetirada(dados: SemanaCompleta, g: Grupo, endereco: string, horario:
       ...colunasPaes(dados), { titulo: "Total", peso: 0.8, alinhar: "centro" },
       { titulo: "Retirou", peso: 0.9, alinhar: "centro", tipo: "caixa" }, { titulo: "Assinatura", peso: 2.2, tipo: "linha" },
     ],
-    linhas: linhas.map((l, i) => [String(i + 1), l.nome, telefone(l.whatsapp), ...dados.paes.map((p) => String(l.quantidades[p.id] ?? 0)), String(l.qtd), "", ""]),
+    linhas: linhas.map((l, i) => [String(i + 1), [l.nome, ...tagsDaLinha(l, false)].join(" · "), telefone(l.whatsapp), ...dados.paes.map((p) => String(l.quantidades[p.id] ?? 0)), String(l.qtd), "", ""]),
     totais: ["", "Total", "", ...dados.paes.map((p) => String(g.totais[p.id] ?? 0)), String(g.totalPaes), "", ""],
     rodape: `Retirada ${g.nome}`,
   };
@@ -64,7 +65,7 @@ function docEntrega(dados: SemanaCompleta, g: Grupo): DocPdf {
       { titulo: "#", peso: 0.45, alinhar: "centro" }, { titulo: "Cliente", peso: 2.2 }, { titulo: "Endereço", peso: 3 }, { titulo: "Telefone", peso: 1.5 },
       ...colunasPaes(dados), { titulo: "Total", peso: 0.7, alinhar: "centro" }, { titulo: "Entregue", peso: 0.9, alinhar: "centro", tipo: "caixa" },
     ],
-    linhas: linhas.map((l, i) => [String(i + 1), l.nome, [l.endereco, l.bairro].filter(Boolean).join(" · "), telefone(l.whatsapp), ...dados.paes.map((p) => String(l.quantidades[p.id] ?? 0)), String(l.qtd), ""]),
+    linhas: linhas.map((l, i) => [String(i + 1), l.nome, [[l.endereco, l.bairro].filter(Boolean).join(" · "), ...tagsDaLinha(l, true)].filter(Boolean).join(" | "), telefone(l.whatsapp), ...dados.paes.map((p) => String(l.quantidades[p.id] ?? 0)), String(l.qtd), ""]),
     totais: ["", "Total", "", "", ...dados.paes.map((p) => String(g.totais[p.id] ?? 0)), String(g.totalPaes), ""],
     rodape: `Entrega ${g.nome}`,
   };

@@ -1,5 +1,5 @@
 import {
-  BarChart3, CalendarCheck, CalendarDays, MapPin, MessageCircle, Route, Settings, Tag, Truck, Users, Wallet, Wheat,
+  BarChart3, CalendarCheck, CalendarDays, Inbox, MapPin, MessageCircle, Route, Settings, Tag, Truck, Users, Wallet, Wheat,
   type LucideIcon,
 } from "lucide-react";
 
@@ -39,6 +39,7 @@ export const GRUPOS: GrupoNav[] = [
     titulo: "Entregas",
     itens: [
       { href: "/planejamento", rotulo: "Calendário", icone: CalendarDays, atalho: "ec", dica: "Todas as semanas do ano" },
+      { href: "/ajustes", rotulo: "Ajustes", icone: Inbox, atalho: "ea", dica: "Pedidos de mudança dos clientes: pular, outro dia, padaria, horário, pães extras" },
       { href: "/semana", rotulo: "Esta semana", icone: CalendarCheck, atalho: "ee", dica: "Pães, clientes, pontos e rotas, consolidar e acompanhar" },
       { href: "/entregas/historico", rotulo: "Histórico de entregas", icone: Truck, atalho: "eh", dica: "Entregas de semanas passadas" },
     ],

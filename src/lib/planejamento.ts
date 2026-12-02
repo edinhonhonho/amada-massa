@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { janelaTexto } from "./ajustes.ts";
+import { estaAtiva } from "./ativa.ts";
 import { um } from "./dados";
 import { nomeCompleto } from "./dados";
 
@@ -7,7 +9,7 @@ export type PaoSemana = { id: string; nome: string; descricao: string | null; in
 export type LinhaEntrega = {
   id: string; cliente_id: string; assinatura_id: string; nome: string; whatsapp: string | null; bairro: string | null; endereco: string;
   plano: string; modalidade: "entrega" | "coleta_ponto" | "coleta_padaria"; paesPlano: number;
-  status: string; liberada: boolean; qtd: number; manual: boolean; ordem: number; quantidades: Record<string, number>; lat: number | null; lng: number | null;
+  status: string; liberada: boolean; obs: string | null; dia: number | null; janela: string | null; extra: number; padaria: boolean; qtd: number; manual: boolean; ordem: number; quantidades: Record<string, number>; lat: number | null; lng: number | null;
   rua: string; numero: string; cidade: string; cep: string;
 };
 export type Grupo = {
@@ -19,8 +21,7 @@ export type SemanaCompleta = {
   paes: PaoSemana[]; grupos: Grupo[]; totalPaes: number; totaisPorPao: Record<string, number>; clientes: number;
 };
 
-const INATIVOS = ["pulada", "suspensa_atraso"];
-export const estaAtiva = (status: string) => !INATIVOS.includes(status);
+export { estaAtiva };
 
 const SEM_ROTA = "rota:sem";
 
@@ -31,7 +32,7 @@ export async function carregarSemanaCompleta(supabase: SupabaseClient, id: strin
     supabase.from("paes_semana").select("ordem, paes(id, nome, descricao, ingredientes, alergenos)").eq("semana_id", id).order("ordem").order("criado_em"),
     supabase
       .from("entregas")
-      .select("id, cliente_id, assinatura_id, rota_id, rota_nome, ponto_coleta_id, ponto_nome, ordem, qtd_prevista, status, liberada_atraso, paes_manual, clientes(nome, sobrenome, whatsapp, bairro, logradouro, numero, complemento, cidade, cep, lat, lng), assinaturas(planos(modalidade, nome, paes_por_semana), pontos_coleta(tipo)), entrega_paes(pao_id, quantidade)")
+      .select("id, cliente_id, assinatura_id, rota_id, rota_nome, ponto_coleta_id, ponto_nome, ordem, qtd_prevista, status, liberada_atraso, observacao, dia_entrega, janela_inicio, janela_fim, qtd_extra, destino_padaria, paes_manual, clientes(nome, sobrenome, whatsapp, bairro, logradouro, numero, complemento, cidade, cep, lat, lng), assinaturas(planos(modalidade, nome, paes_por_semana), pontos_coleta(tipo)), entrega_paes(pao_id, quantidade)")
       .eq("semana_id", id),
     supabase.from("rotas").select("id, nome, cor"),
   ]);
@@ -59,12 +60,15 @@ export async function carregarSemanaCompleta(supabase: SupabaseClient, id: strin
     const linha: LinhaEntrega = {
       id: e.id, cliente_id: e.cliente_id, assinatura_id: e.assinatura_id, nome: nomeCompleto(cli), whatsapp: cli.whatsapp, bairro: cli.bairro,
       endereco: [cli.logradouro && `${cli.logradouro}${cli.numero ? `, ${cli.numero}` : ""}`, cli.complemento].filter(Boolean).join(" - "),
-      plano: plano.nome, modalidade: plano.modalidade, paesPlano: plano.paes_por_semana, status: e.status, liberada: !!e.liberada_atraso, qtd: e.qtd_prevista, manual: e.paes_manual, ordem: e.ordem, quantidades, lat: cli.lat, lng: cli.lng,
+      plano: plano.nome, modalidade: plano.modalidade, paesPlano: plano.paes_por_semana, status: e.status, liberada: !!e.liberada_atraso, obs: e.observacao ?? null, dia: e.dia_entrega ?? null, janela: janelaTexto(e.janela_inicio, e.janela_fim), extra: e.qtd_extra ?? 0, padaria: !!e.destino_padaria, qtd: e.qtd_prevista, manual: e.paes_manual, ordem: e.ordem, quantidades, lat: cli.lat, lng: cli.lng,
       rua: cli.logradouro ?? "", numero: cli.numero ?? "", cidade: cli.cidade ?? "Porto Alegre", cep: cli.cep ?? "",
     };
 
     let chave: string, tipo: Grupo["tipo"], nome: string, refId: string | null, cor: string | null = null;
-    if (plano.modalidade === "entrega") {
+    if (e.destino_padaria) {
+      // pediu para buscar na padaria só nesta semana
+      tipo = "padaria"; refId = e.ponto_coleta_id ?? null; chave = `ponto:${refId ?? "sem"}`; nome = e.ponto_nome ?? "Padaria";
+    } else if (plano.modalidade === "entrega") {
       tipo = "entrega"; refId = e.rota_id ?? null; chave = refId ? `rota:${refId}` : SEM_ROTA;
       nome = e.rota_nome ?? "Sem rota"; cor = refId ? corRota.get(refId) ?? null : null;
     } else {
